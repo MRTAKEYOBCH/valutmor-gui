@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VALUTMOR GUI — screenshot to Lua</title>
+<meta name="description" content="Upload a GUI screenshot, recreate it, rename everything, tweak anything, and get the Lua code.">
+<link rel="icon" href="valutmor-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#000; --panel:#0a0a0a; --panel2:#0d0d0d; --line:#1d1d1d; --line2:#2a2a2a;
+    --txt:#f5f5f5; --dim:#9a9a9a; --dimmer:#6b6b6b; --white:#fff;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{background:#000;color:var(--txt)}
+  body{font-family:'Sora',sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
+  .mono{font-family:'JetBrains Mono',monospace}
+  a{color:inherit;text-decoration:none}
+  button{font-family:inherit;cursor:pointer}
+  input,select{font-family:inherit}
+  ::selection{background:#fff;color:#000}
+
+  .nav{max-width:1200px;margin:18px auto 0;padding:10px 14px;display:flex;align-items:center;gap:18px;
+    border:1px solid var(--line);border-radius:999px;background:rgba(10,10,10,.75);backdrop-filter:blur(12px);width:calc(100% - 32px)}
+  .nav .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.5px}
+  .nav .brand img{width:30px;height:30px;border-radius:8px}
+  .nav .brand small{display:block;font-family:'JetBrains Mono',monospace;font-weight:400;font-size:9px;color:var(--dimmer);letter-spacing:2px}
+  .nav .spacer{flex:1}
+  .nav a.nl{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);letter-spacing:1.5px;padding:8px 12px;border-radius:999px}
+  .nav a.nl:hover{color:#fff}
+  .nav .cta{background:#fff;color:#000;border:none;border-radius:999px;padding:9px 18px;font-weight:700;font-size:13px}
+
+  .wrap{max-width:1200px;margin:0 auto;padding:0 16px}
+
+  .hero{text-align:center;padding:72px 0 30px}
+  .kicker{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:var(--dimmer)}
+  .badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:2px;color:#fff;
+    border:1px solid var(--line2);border-radius:999px;padding:8px 16px;background:#0a0a0a;margin-bottom:26px}
+  .hero h1{font-size:clamp(38px,6.4vw,74px);line-height:1.02;font-weight:800;letter-spacing:-2px}
+  .hero h1 .l2{background:linear-gradient(180deg,#fff 20%,#5a5a5a);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{color:var(--dim);max-width:560px;margin:18px auto 0;font-size:15px;line-height:1.65}
+
+  .drop{max-width:680px;margin:40px auto 0;border:1.5px dashed var(--line2);border-radius:22px;background:var(--panel);
+    padding:44px 30px;text-align:center;transition:border-color .2s, background .2s;cursor:pointer}
+  .drop:hover,.drop.over{border-color:#555;background:#0e0e0e}
+  .drop .ic{width:52px;height:52px;border-radius:14px;background:#141414;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:22px}
+  .drop h3{font-size:17px;font-weight:700}
+  .drop p{color:var(--dim);font-size:12.5px;margin-top:8px;line-height:1.6}
+  .drop .hint{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1.5px;color:var(--dimmer);margin-top:16px}
+  .drop img{max-width:100%;max-height:260px;border-radius:12px;border:1px solid var(--line)}
+  .drop .fname{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);margin-top:10px}
+
+  .row{display:flex;gap:10px;justify-content:center;margin-top:22px;flex-wrap:wrap}
+  .btn{background:#fff;color:#000;border:none;border-radius:999px;padding:12px 24px;font-weight:700;font-size:13.5px}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.ghost{background:transparent;color:#fff;border:1px solid var(--line2)}
+  .btn.ghost:hover{border-color:#555}
+  .btn.small{padding:8px 14px;font-size:12px;border-radius:10px}
+
+  .status{text-align:center;font-family:'JetBrains Mono',monospace;font-size:11.5px;letter-spacing:1px;color:var(--dim);margin-top:18px;min-height:16px}
+  .status.err{color:#ff6b6b}
+  .status .spin{display:inline-block;width:12px;height:12px;border:2px solid #333;border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-2px;margin-right:8px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  .editor{display:none;grid-template-columns:270px 1fr 300px;gap:14px;margin-top:26px;align-items:start}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .panel .ph{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:2px;color:var(--dimmer);padding:12px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .elist{max-height:560px;overflow:auto}
+  .eitem{display:flex;align-items:center;gap:8px;padding:8px 12px;font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--dim);cursor:pointer;border-bottom:1px solid #101010}
+  .eitem:hover{background:#111;color:#fff}
+  .eitem.sel{background:#fff;color:#000}
+  .eitem .t{font-size:9px;letter-spacing:1px;color:inherit;opacity:.55;flex:1}
+  .eitem .dot{width:9px;height:9px;border-radius:3px;border:1px solid rgba(128,128,128,.6);flex:none}
+
+  .stagewrap{padding:14px}
+  .stage{position:relative;width:100%;aspect-ratio:16/9;background:#050505;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    background-image:linear-gradient(#0b0b0b 1px,transparent 1px),linear-gradient(90deg,#0b0b0b 1px,transparent 1px);background-size:40px 40px}
+  .stage .el{position:absolute;overflow:hidden;box-sizing:border-box}
+  .stage .el.imgel{display:flex;align-items:center;justify-content:center;border:1px dashed #444;color:#666;font-family:'JetBrains Mono',monospace;overflow:hidden;text-align:center}
+  .stage .el.sel-outline{outline:2px solid #fff;outline-offset:1px;z-index:999}
+
+  .props{padding:4px 14px 14px;max-height:600px;overflow:auto}
+  .frow{margin-bottom:11px}
+  .frow label{display:block;font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:1.5px;color:var(--dimmer);margin-bottom:5px}
+  .frow input[type=text],.frow input[type=number],.frow select{width:100%;background:#050505;border:1px solid var(--line2);border-radius:9px;color:#fff;padding:8px 10px;font-size:12.5px;outline:none}
+  .frow input:focus,.frow select:focus{border-color:#666}
+  .frow input[type=color]{width:100%;height:32px;background:#050505;border:1px solid var(--line2);border-radius:9px;padding:2px;cursor:pointer}
+  .frow input[type=range]{width:100%}
+  .frow .chk{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);cursor:pointer}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .pbtns{display:flex;gap:8px;margin-top:14px}
+  .emptymsg{color:var(--dimmer);font-size:12px;padding:20px 14px;line-height:1.7}
+
+  .toolbar{display:flex;align-items:center;gap:10px;margin:26px 0 0;flex-wrap:wrap}
+  .toolbar .gin{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+  .toolbar .gin span{font-family:'JetBrains Mono',monospace;font-size:9.5px;letter-spacing:1.5px;color:var(--dimmer)}
+  .toolbar .gin input{background:transparent;border:none;outline:none;color:#fff;font-size:13px;width:170px;font-weight:600}
+  .toolbar .spacer{flex:1}
+
+  .codemodal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);backdrop-filter:blur(6px);z-index:1000;align-items:center;justify-content:center;padding:20px}
+  .codemodal.open{display:flex}
+  .codebox{width:min(860px,96vw);max-height:88vh;background:var(--panel);border:1px solid var(--line2);border-radius:20px;display:flex;flex-direction:column;overflow:hidden}
+  .codebox .ch{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .codebox .ch b{font-size:14px}
+  .codebox .ch .spacer{flex:1}
+  .codebox pre{margin:0;padding:18px;overflow:auto;font-family:'JetBrains Mono',monospace;font-size:11.5px;line-height:1.55;color:#d7d7d7;flex:1;white-space:pre}
+
+  footer{margin-top:70px;padding:26px 0 40px;border-top:1px solid var(--line);text-align:center}
+  footer .fbrand{font-weight:800;letter-spacing:2px;font-size:13px}
+  footer .fl{display:flex;gap:22px;justify-content:center;margin-top:12px;font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:1.5px;color:var(--dimmer)}
+  footer .fl a:hover{color:#fff}
+
+  @media(max-width:960px){
+    .editor{grid-template-columns:1fr}
+    .elist{max-height:220px}
+    .props{max-height:none}
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="brand"><img src="valutmor-logo.png" alt="V"><div>VALUTMOR<small>GUI RECREATOR</small></div></div>
+  <div class="spacer"></div>
+  <a class="nl" href="https://valutmor.up.railway.app/">MAIN SITE</a>
+  <a class="nl" href="https://discord.gg/P9wC9crXxU">DISCORD</a>
+  <a class="cta" href="https://valutmor.up.railway.app/obf" target="_blank" rel="noopener">Protect it</a>
+</nav>
+
+<div class="wrap">
+
+  <section id="landing">
+    <div class="hero">
+      <div class="badge">SCREENSHOT IN &middot; LUA OUT</div>
+      <h1>Recreate any GUI<br><span class="l2">from one image.</span></h1>
+      <p>Drop in a screenshot of a GUI. It reads the layout, colors and text, hands you every element to rename and tweak, and writes the Lua code for you.</p>
+    </div>
+
+    <div class="drop" id="drop">
+      <div class="ic" id="dropIc">&#128247;</div>
+      <div id="dropInner">
+        <h3>Drop a GUI screenshot here</h3>
+        <p>or click to pick an image. You can also paste one with Ctrl+V.</p>
+        <div class="hint">PNG &middot; JPG &middot; WEBP &mdash; UP TO 9MB</div>
+      </div>
+    </div>
+    <input type="file" id="file" accept="image/*" style="display:none">
+
+    <div class="row" id="goRow" style="display:none">
+      <button class="btn" id="goBtn">Recreate this GUI</button>
+      <button class="btn ghost" id="clearBtn">Pick another</button>
+    </div>
+    <div class="status" id="status"></div>
+  </section>
+
+  <section id="editor" style="display:none">
+    <div class="toolbar">
+      <div class="gin"><span>GUI NAME</span><input id="guiName" type="text" spellcheck="false"></div>
+      <div class="spacer"></div>
+      <button class="btn ghost small" id="restartBtn">New image</button>
+      <button class="btn small" id="luaBtn">Generate Lua</button>
+    </div>
+
+    <div class="editor" style="display:grid">
+      <div class="panel">
+        <div class="ph"><span>ELEMENTS</span><span id="eCount">0</span></div>
+        <div class="elist" id="elist"></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><span>LIVE PREVIEW</span><span>1280 &times; 720</span></div>
+        <div class="stagewrap"><div class="stage" id="stage"></div></div>
+      </div>
+      <div class="panel">
+        <div class="ph"><span>PROPERTIES</span></div>
+        <div class="props" id="props"><div class="emptymsg">Select an element on the left or click one in the preview.</div></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="codemodal" id="codeModal">
+  <div class="codebox">
+    <div class="ch"><b class="mono">Lua code</b><div class="spacer"></div>
+      <button class="btn ghost small" id="copyBtn">Copy</button>
+      <button class="btn small" id="dlBtn">Download .lua</button>
+      <button class="btn ghost small" id="closeBtn">Close</button>
+    </div>
+    <pre id="codeOut"></pre>
+  </div>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div class="fbrand">VALUTMOR</div>
+    <div class="fl">
+      <a href="https://valutmor.up.railway.app/">MAIN SITE</a>
+      <a href="https://valutmor.up.railway.app/updates">UPDATES</a>
+      <a href="https://discord.gg/P9wC9crXxU">DISCORD</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+const API = "https://valutmor.up.railway.app/api/gui/analyze";
+const CW = 1280, CH = 720;
+
+let spec = null;      // {guiName, canvas, elements[]}
+let selId = null;
+let imageData = null; // data URL ready to send
+let imageName = "";
+
+const $ = (id) => document.getElementById(id);
+const byId = (id) => spec ? spec.elements.find(e => e.id === id) : null;
+const childrenOf = (pid) => spec.elements.filter(e => e.parent === pid);
+const depthOf = (e) => { let d = 0, p = e.parent; while (p) { const pe = byId(p); if (!pe) break; d++; p = pe.parent; } return d; };
+
+/* ---------- upload ---------- */
+const drop = $("drop"), fileInput = $("file");
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
+fileInput.addEventListener("change", () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+window.addEventListener("paste", (e) => {
+  if (spec) return;
+  const item = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith("image/"));
+  if (item) handleFile(item.getAsFile());
+});
+
+function handleFile(f) {
+  if (!f.type.startsWith("image/")) { setStatus("That is not an image file.", true); return; }
+  imageName = f.name || "pasted image";
+  const reader = new FileReader();
+  reader.onload = () => compress(reader.result).then(d => {
+    imageData = d;
+    $("dropIc").innerHTML = "";
+    const img = document.createElement("img");
+    img.src = d; img.alt = "uploaded GUI screenshot";
+    $("dropIc").appendChild(img);
+    $("dropInner").innerHTML = '<h3>Ready</h3><div class="fname">' + imageName.replace(/[<>&]/g,"") + "</div>";
+    $("goRow").style.display = "flex";
+    setStatus("");
+  });
+  reader.readAsDataURL(f);
+}
+
+function compress(dataUrl) {
+  return new Promise((res) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 1400;
+      const s = Math.min(1, maxW / img.width);
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      let out = c.toDataURL("image/png");
+      if (out.length > 3_500_000) out = c.toDataURL("image/jpeg", 0.88);
+      res(out);
+    };
+    img.src = dataUrl;
+  });
+}
+
+/* ---------- analyze ---------- */
+$("goBtn").addEventListener("click", () => {
+  if (!imageData) return;
+  $("goBtn").disabled = true;
+  setStatus('<span class="spin"></span>READING THE GUI...', false, true);
+  fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: imageData }) })
+    .then(r => r.json().then(j => ({ ok: r.ok, j })))
+    .then(({ ok, j }) => {
+      if (ok && j.ok) { spec = j.spec; selId = null; enterEditor(); }
+      else {
+        $("goBtn").disabled = false;
+        const msg = j.message || j.error || "Analysis failed.";
+        if (j.error === "missing_key") {
+          setStatus('The server is missing its GEMINI_API_KEY. Add it in Railway (Variables tab, key name GEMINI_API_KEY from aistudio.google.com), redeploy, then try again.', true);
+        } else setStatus(msg, true);
+      }
+    })
+    .catch(() => { $("goBtn").disabled = false; setStatus("Could not reach the server. Check your connection and try again.", true); });
+});
+$("clearBtn").addEventListener("click", () => {
+  imageData = null; imageName = "";
+  $("dropIc").innerHTML = "&#128247;";
+  $("dropInner").innerHTML = '<h3>Drop a GUI screenshot here</h3><p>or click to pick an image. You can also paste one with Ctrl+V.</p><div class="hint">PNG &middot; JPG &middot; WEBP &mdash; UP TO 9MB</div>';
+  $("goRow").style.display = "none"; setStatus("");
+});
+
+function setStatus(html, isErr, spinning) {
+  const s = $("status");
+  s.className = "status" + (isErr ? " err" : "");
+  s.innerHTML = html;
+}
+
+/* ---------- editor ---------- */
+function enterEditor() {
+  $("landing").style.display = "none";
+  $("editor").style.display = "block";
+  $("guiName").value = spec.guiName || "RecreatedGui";
+  renderAll();
+}
+$("restartBtn").addEventListener("click", () => location.reload());
+$("guiName").addEventListener("input", () => { if (spec) spec.guiName = $("guiName").value || "RecreatedGui"; });
+
+function renderAll() { renderList(); renderProps(); renderStage(); }
+
+function renderList() {
+  const box = $("elist");
+  box.innerHTML = "";
+  const roots = childrenOf(null);
+  const walk = (pid, depth) => {
+    for (const e of childrenOf(pid)) {
+      const item = document.createElement("div");
+      item.className = "eitem" + (e.id === selId ? " sel" : "");
+      item.style.paddingLeft = (12 + depth * 14) + "px";
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      dot.style.background = e.bg || "transparent";
+      const nm = document.createElement("span"); nm.textContent = e.name;
+      const t = document.createElement("span"); t.className = "t"; t.textContent = e.type.toUpperCase();
+      item.append(dot, nm, t);
+      item.addEventListener("click", () => { selId = e.id; renderAll(); });
+      box.appendChild(item);
+      walk(e.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  $("eCount").textContent = spec.elements.length;
+}
+
+/* ---------- preview ---------- */
+function renderStage() {
+  const stage = $("stage");
+  stage.innerHTML = "";
+  const scale = stage.clientWidth / CW || 1;
+  const nodeFor = (e, depth) => {
+    const d = document.createElement("div");
+    d.className = "el" + (e.type === "ImageLabel" ? " imgel" : "");
+    d.style.left = (e.x * scale) + "px";
+    d.style.top = (e.y * scale) + "px";
+    d.style.width = Math.max(1, e.w * scale) + "px";
+    d.style.height = Math.max(1, e.h * scale) + "px";
+    d.style.opacity = String(1 - e.transparency);
+    if (e.bg) d.style.background = e.bg; else if (e.type !== "ImageLabel") d.style.background = "transparent";
+    if (e.radius) d.style.borderRadius = Math.min(e.radius * scale, e.h * scale / 2) + "px";
+    if (e.type === "TextLabel" || e.type === "TextButton" || e.type === "TextBox") {
+      d.style.color = e.color || "#fff";
+      d.style.fontSize = Math.max(6, e.fontSize * scale) + "px";
+      d.style.fontFamily = "'Sora',sans-serif";
+      d.style.display = "flex"; d.style.alignItems = "center"; d.style.justifyContent = "center";
+      d.style.textAlign = "center"; d.style.overflow = "hidden"; d.style.lineHeight = 1.15;
+      d.textContent = e.text || "";
+      if (e.type === "TextButton") d.style.fontWeight = "600";
+      if (e.type === "TextBox") { d.style.justifyContent = "flex-start"; d.style.paddingLeft = "6px"; d.style.textAlign = "left"; }
+      if (e.stroke) d.style.textShadow = "1px 1px 0 #000";
+    }
+    if (e.type === "ImageLabel") {
+      d.textContent = e.image ? e.image.slice(0, 26) : "image";
+    }
+    if (e.id === selId) d.classList.add("sel-outline");
+    d.addEventListener("click", (ev) => { ev.stopPropagation(); selId = e.id; renderAll(); });
+    return d;
+  };
+  // parents always come before children in spec order (server enforces it)
+  const holders = new Map();
+  for (const e of spec.elements) {
+    const node = nodeFor(e, depthOf(e));
+    holders.set(e.id, node);
+    const pe = e.parent ? holders.get(e.parent) : null;
+    if (pe) { pe.style.overflow = "visible"; pe.appendChild(node); } else stage.appendChild(node);
+  }
+}
+window.addEventListener("resize", () => { if (spec) renderStage(); });
+$("stage").addEventListener("click", () => { selId = null; renderAll(); });
+
+/* ---------- properties ---------- */
+const TEXTY = ["TextLabel", "TextButton", "TextBox"];
+function renderProps() {
+  const box = $("props");
+  const e = byId(selId);
+  if (!e) { box.innerHTML = '<div class="emptymsg">Select an element on the left or click one in the preview.</div>'; return; }
+  box.innerHTML = "";
+  const frow = (label, inner) => { const w = document.createElement("div"); w.className = "frow"; const l = document.createElement("label"); l.textContent = label; w.append(l, inner); box.appendChild(w); return inner; };
+
+  const nameI = document.createElement("input"); nameI.type = "text"; nameI.value = e.name; nameI.spellcheck = false;
+  nameI.addEventListener("input", () => { e.name = nameI.value.replace(/[^\w \-]/g, ""); renderList(); });
+  frow("NAME (RENAME)", nameI);
+
+  const typeS = document.createElement("select");
+  for (const t of ["Frame", "TextLabel", "TextButton", "TextBox", "ImageLabel"]) {
+    const o = document.createElement("option"); o.value = t; o.textContent = t; if (t === e.type) o.selected = true; typeS.appendChild(o);
+  }
+  typeS.addEventListener("change", () => { e.type = typeS.value; renderAll(); });
+  frow("TYPE", typeS);
+
+  if (TEXTY.includes(e.type)) {
+    const tI = document.createElement("input"); tI.type = "text"; tI.value = e.text || "";
+    tI.addEventListener("input", () => { e.text = tI.value; renderStage(); });
+    frow("TEXT", tI);
+  }
+  if (e.type === "ImageLabel") {
+    const iI = document.createElement("input"); iI.type = "text"; iI.value = e.image || ""; iI.placeholder = "what the image shows";
+    iI.addEventListener("input", () => { e.image = iI.value; renderStage(); });
+    frow("IMAGE DESCRIPTION", iI);
+  }
+
+  const pos = document.createElement("div"); pos.className = "grid2";
+  const xI = numInput(e.x, v => { e.x = v; renderStage(); });
+  const yI = numInput(e.y, v => { e.y = v; renderStage(); });
+  pos.append(xI, yI);
+  const pw = document.createElement("div"); pw.className = "frow";
+  const pl = document.createElement("label"); pl.textContent = "POSITION X / Y";
+  pw.append(pl, pos); box.appendChild(pw);
+
+  const siz = document.createElement("div"); siz.className = "grid2";
+  const wI = numInput(e.w, v => { e.w = v; renderStage(); });
+  const hI = numInput(e.h, v => { e.h = v; renderStage(); });
+  siz.append(wI, hI);
+  const sw = document.createElement("div"); sw.className = "frow";
+  const sl = document.createElement("label"); sl.textContent = "SIZE W / H";
+  sw.append(sl, siz); box.appendChild(sw);
+
+  // background color + transparent checkbox
+  const bgWrap = document.createElement("div");
+  const bgRow = document.createElement("div"); bgRow.style.display = "flex"; bgRow.style.gap = "8px"; bgRow.style.alignItems = "center";
+  const bgC = document.createElement("input"); bgC.type = "color"; bgC.value = e.bg || "#111111";
+  const trChk = document.createElement("input"); trChk.type = "checkbox"; trChk.checked = !e.bg;
+  const trLab = document.createElement("label"); trLab.className = "chk"; trLab.append(trChk, document.createTextNode("transparent"));
+  bgRow.append(bgC, trLab); bgWrap.append(bgRow);
+  bgC.addEventListener("input", () => { e.bg = bgC.value; trChk.checked = false; renderAll(); });
+  trChk.addEventListener("change", () => { e.bg = trChk.checked ? null : (e.bg || "#111111"); renderAll(); });
+  const bgw = document.createElement("div"); bgw.className = "frow";
+  const bgl = document.createElement("label"); bgl.textContent = "BACKGROUND";
+  bgw.append(bgl, bgWrap); box.appendChild(bgw);
+
+  if (TEXTY.includes(e.type)) {
+    const cI = document.createElement("input"); cI.type = "color"; cI.value = e.color || "#ffffff";
+    cI.addEventListener("input", () => { e.color = cI.value; renderStage(); });
+    frow("TEXT COLOR", cI);
+    const fs = numInput(e.fontSize, v => { e.fontSize = v; renderStage(); });
+    frow("FONT SIZE", fs);
+    const st = document.createElement("input"); st.type = "checkbox"; st.checked = !!e.stroke;
+    const stl = document.createElement("label"); stl.className = "chk"; stl.append(st, document.createTextNode("text outline"));
+    st.addEventListener("change", () => { e.stroke = st.checked; });
+    const stw = document.createElement("div"); stw.className = "frow"; stw.appendChild(stl); box.appendChild(stw);
+  }
+
+  const rI = numInput(e.radius, v => { e.radius = v; renderStage(); });
+  frow("CORNER RADIUS", rI);
+
+  const tr = document.createElement("input"); tr.type = "range"; tr.min = 0; tr.max = 1; tr.step = 0.05; tr.value = e.transparency;
+  const trv = document.createElement("span"); trv.className = "mono"; trv.style.cssText = "font-size:10px;color:#888;margin-left:8px"; trv.textContent = e.transparency.toFixed(2);
+  tr.addEventListener("input", () => { e.transparency = Number(tr.value); trv.textContent = Number(tr.value).toFixed(2); renderStage(); });
+  const trw = document.createElement("div"); trw.className = "frow";
+  const trl = document.createElement("label"); trl.textContent = "TRANSPARENCY ";
+  trl.appendChild(trv); trw.append(trl, tr); box.appendChild(trw);
+
+  const btns = document.createElement("div"); btns.className = "pbtns";
+  const addChild = mkBtn("Add child", "ghost small", () => {
+    const ne = { id: "e" + Date.now().toString(36), parent: e.id, type: "TextLabel", name: "NewLabel", text: "New text", x: 10, y: 10, w: 120, h: 30, bg: "#1a1a1a", color: "#ffffff", radius: 6, fontSize: 14, transparency: 0, stroke: false, image: null };
+    spec.elements.push(ne); selId = ne.id; renderAll();
+  });
+  const addRoot = mkBtn("Add top-level", "ghost small", () => {
+    const ne = { id: "e" + Date.now().toString(36), parent: null, type: "Frame", name: "NewFrame", text: "", x: 40, y: 40, w: 200, h: 100, bg: "#141414", color: "#ffffff", radius: 10, fontSize: 14, transparency: 0, stroke: false, image: null };
+    spec.elements.push(ne); selId = ne.id; renderAll();
+  });
+  const del = mkBtn("Delete", "ghost small", () => {
+    // children reparent to this element's parent
+    for (const c of spec.elements) if (c.parent === e.id) c.parent = e.parent;
+    spec.elements = spec.elements.filter(x => x.id !== e.id);
+    selId = null; renderAll();
+  });
+  btns.append(addChild, addRoot, del);
+  box.appendChild(btns);
+}
+function numInput(v, on) {
+  const i = document.createElement("input"); i.type = "number"; i.value = v;
+  i.addEventListener("input", () => { const n = Math.round(Number(i.value)); if (Number.isFinite(n)) on(n); });
+  return i;
+}
+function mkBtn(label, cls, fn) { const b = document.createElement("button"); b.textContent = label; b.className = "btn " + cls; b.addEventListener("click", fn); return b; }
+
+/* ---------- Lua generation ---------- */
+function luaStr(s) {
+  return '"' + String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, "\\n") + '"';
+}
+function hexRgb(hex) {
+  if (!hex) return null;
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function generateLua() {
+  if (!spec) return "";
+  const L = [];
+  L.push("-- Recreated with the VALUTMOR GUI Recreator");
+  L.push("-- https://mrtakeyobch.github.io/valutmor-gui/");
+  L.push("");
+  L.push('local Players = game:GetService("Players")');
+  L.push("local player = Players.LocalPlayer");
+  L.push("");
+  L.push('local ScreenGui = Instance.new("ScreenGui")');
+  L.push("ScreenGui.Name = " + luaStr(spec.guiName || "RecreatedGui"));
+  L.push("ScreenGui.ResetOnSpawn = false");
+  L.push('ScreenGui.Parent = player:WaitForChild("PlayerGui")');
+  L.push("");
+  const vars = new Map();
+  spec.elements.forEach((e, i) => vars.set(e.id, "obj" + (i + 1)));
+  spec.elements.forEach((e, i) => {
+    const v = vars.get(e.id);
+    L.push("-- " + e.name + " (" + e.type + ")");
+    L.push("local " + v + ' = Instance.new("' + e.type + '")');
+    L.push(v + ".Name = " + luaStr(e.name));
+    L.push(v + ".Position = UDim2.fromOffset(" + e.x + ", " + e.y + ")");
+    L.push(v + ".Size = UDim2.fromOffset(" + e.w + ", " + e.h + ")");
+    const rgb = hexRgb(e.bg);
+    if (rgb) {
+      L.push(v + ".BackgroundColor3 = Color3.fromRGB(" + rgb.join(", ") + ")");
+      L.push(v + ".BackgroundTransparency = " + Number(e.transparency.toFixed(2)));
+    } else {
+      L.push(v + ".BackgroundTransparency = 1");
+    }
+    L.push(v + ".BorderSizePixel = 0");
+    if (TEXTY.includes(e.type)) {
+      L.push(v + ".Text = " + luaStr(e.text));
+      const crgb = hexRgb(e.color || "#ffffff");
+      L.push(v + ".TextColor3 = Color3.fromRGB(" + crgb.join(", ") + ")");
+      L.push(v + ".TextSize = " + e.fontSize);
+      L.push(v + '.Font = Enum.Font.Gotham');
+      L.push(v + ".TextWrapped = true");
+      if (e.stroke) {
+        L.push(v + ".TextStrokeColor3 = Color3.fromRGB(0, 0, 0)");
+        L.push(v + ".TextStrokeTransparency = 0");
+      }
+      if (e.type === "TextBox") L.push(v + ".ClearTextOnFocus = false");
+    }
+    if (e.type === "ImageLabel") {
+      L.push("-- image placeholder: " + (e.image || "image"));
+    }
+    if (e.radius > 0) {
+      L.push("local corner" + (i + 1) + ' = Instance.new("UICorner")');
+      L.push("corner" + (i + 1) + ".CornerRadius = UDim.new(0, " + e.radius + ")");
+      L.push("corner" + (i + 1) + ".Parent = " + v);
+    }
+    const parentVar = e.parent && vars.get(e.parent) ? vars.get(e.parent) : "ScreenGui";
+    L.push(v + ".Parent = " + parentVar);
+    L.push("");
+  });
+  return L.join("\n");
+}
+
+$("luaBtn").addEventListener("click", () => {
+  $("codeOut").textContent = generateLua();
+  $("codeModal").classList.add("open");
+});
+$("closeBtn").addEventListener("click", () => $("codeModal").classList.remove("open"));
+$("codeModal").addEventListener("click", (e) => { if (e.target === $("codeModal")) $("codeModal").classList.remove("open"); });
+$("copyBtn").addEventListener("click", () => {
+  navigator.clipboard.writeText($("codeOut").textContent).then(() => {
+    $("copyBtn").textContent = "Copied";
+    setTimeout(() => $("copyBtn").textContent = "Copy", 1400);
+  });
+});
+$("dlBtn").addEventListener("click", () => {
+  const blob = new Blob([$("codeOut").textContent], { type: "text/plain" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = ((spec && spec.guiName ? spec.guiName : "gui").replace(/[^\w\-]/g, "") || "gui") + ".lua";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+</script>
+</body>
+</html>
