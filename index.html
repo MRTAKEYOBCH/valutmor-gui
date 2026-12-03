@@ -293,7 +293,7 @@ $("goBtn").addEventListener("click", () => {
         $("goBtn").disabled = false;
         const msg = j.message || j.error || "Analysis failed.";
         if (j.error === "missing_key") {
-          setStatus('The server is missing its GEMINI_API_KEY. Add it in Railway (Variables tab, key name GEMINI_API_KEY from aistudio.google.com), redeploy, then try again.', true);
+          setStatus('The server is missing its AI key. In Railway add the variable GROQ_API_KEY with your key from console.groq.com, then try again.', true);
         } else setStatus(msg, true);
       }
     })
