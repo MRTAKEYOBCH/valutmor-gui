@@ -32,6 +32,7 @@
   .nav a.nl{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);letter-spacing:1.5px;padding:8px 12px;border-radius:999px}
   .nav a.nl:hover{color:#fff}
   .nav .cta{background:#fff;color:#000;border:none;border-radius:999px;padding:9px 18px;font-weight:700;font-size:13px}
+  .ver{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1.5px;color:var(--dimmer);border:1px solid var(--line2);border-radius:999px;padding:3px 9px}
 
   .wrap{max-width:1200px;margin:0 auto;padding:0 16px}
 
@@ -124,6 +125,7 @@
 
 <nav class="nav">
   <div class="brand"><img src="valutmor-logo.png" alt="V"><div>VALUTMOR<small>GUI RECREATOR</small></div></div>
+  <span class="ver">V1.0.0</span>
   <div class="spacer"></div>
   <a class="nl" href="https://valutmor.up.railway.app/">MAIN SITE</a>
   <a class="nl" href="https://discord.gg/P9wC9crXxU">DISCORD</a>
@@ -200,9 +202,22 @@
       <a href="https://valutmor.up.railway.app/">MAIN SITE</a>
       <a href="https://valutmor.up.railway.app/updates">UPDATES</a>
       <a href="https://discord.gg/P9wC9crXxU">DISCORD</a>
+      <a href="#" id="changelogLink">CHANGELOG</a>
     </div>
   </div>
 </footer>
+
+<div class="codemodal" id="changelogModal">
+  <div class="codebox">
+    <div class="ch"><b class="mono">Changelog</b><div class="spacer"></div><button class="btn ghost small" id="changelogClose">Close</button></div>
+    <pre style="font-size:12px;color:#d7d7d7">V1.0.0 &middot; Dec 3, 2026 &middot; First release
+  &middot; Drop, pick or paste a GUI screenshot
+  &middot; Reads the layout, colors and text into editable elements
+  &middot; Rename, move, resize and recolor every element
+  &middot; Generates Roblox Lua (ScreenGui) with copy and download
+  &middot; Powered by the VALUTMOR API on Railway</pre>
+  </div>
+</div>
 
 <script>
 const API = "https://valutmor.up.railway.app/api/gui/analyze";
@@ -565,6 +580,9 @@ $("copyBtn").addEventListener("click", () => {
     setTimeout(() => $("copyBtn").textContent = "Copy", 1400);
   });
 });
+$("changelogLink").addEventListener("click", (e) => { e.preventDefault(); $("changelogModal").classList.add("open"); });
+$("changelogClose").addEventListener("click", () => $("changelogModal").classList.remove("open"));
+$("changelogModal").addEventListener("click", (e) => { if (e.target === $("changelogModal")) $("changelogModal").classList.remove("open"); });
 $("dlBtn").addEventListener("click", () => {
   const blob = new Blob([$("codeOut").textContent], { type: "text/plain" });
   const a = document.createElement("a");
